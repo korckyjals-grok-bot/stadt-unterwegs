@@ -1,4 +1,4 @@
-/* In der Stadt unterwegs v1.0.4 — mismo lenguaje visual que zu-dativ / gehen-verben / verkehrsmittel */
+/* In der Stadt unterwegs v1.1.0 — mismo lenguaje visual que zu-dativ / gehen-verben / verkehrsmittel */
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:linear-gradient(160deg,#fff6d6,#d9f2ff);color:#1f2a44;min-height:100vh}
 .wrap{max-width:760px;margin:0 auto;padding:16px}
@@ -112,3 +112,13 @@ body.oral-play #oMap{display:flex;justify-content:center;margin-bottom:8px}
   body.oral-play #oral #oCtl .btn{padding:6px 6px;min-height:44px;margin:2px 0;font-size:.98rem}
   body.oral-play #oMap{margin-bottom:4px}
 }
+
+/* v1.1.0 — Desafío sin tiempo */
+@media (max-width:420px){ #home .row.modes .btn#bPractice{flex-basis:100%} }
+.unote{background:#f1ebff;border-radius:12px;padding:10px 12px;font-size:1.05rem;margin:10px 0;text-align:center}
+.modeU{margin:0 0 6px;text-align:center;font-weight:800;color:#7b4fd6;font-size:1.15rem}
+#sumT.neutral{color:#1f2a44}
+.lastfb{font-size:1.1rem;font-weight:700;padding:12px;border-radius:10px;margin:4px 0 10px;border-left:6px solid}
+.lastfb .lx{font-weight:400;font-size:1.02rem;color:#1f2a44}.lastfb .ans{color:#1f2a44}
+.lastfb.bad{background:#fff0ee;border-color:#c7362b;color:#a3231a}
+.lastfb.ok{background:#e9f7ee;border-color:#22a35a;color:#17663a}

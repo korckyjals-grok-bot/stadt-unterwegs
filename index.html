@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alemán: In der Stadt unterwegs</title>
-<link rel="icon" href="assets/favicon.svg?v=1.0.4" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/stadt.css?v=1.0.4">
+<link rel="icon" href="assets/favicon.svg?v=1.1.0" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/stadt.css?v=1.1.0">
 </head><body><div class="wrap">
 <p style="margin:0"><a class="back" href="https://korckyjals-grok-bot.github.io/aleman/" data-app="https://korckyjals-grok-bot.github.io/aleman/" title="Volver a todas las apps de alemán" aria-label="Volver a todas las apps de alemán">⬅️ Alemán</a></p>
 <h1>🏙️ In der Stadt unterwegs</h1>
@@ -18,9 +18,10 @@
 <label><input type="checkbox" value="verkehr" checked>🚌 Verkehrsmittel: gehen / fahren · mit dem / mit der<span class="chk no" data-t="verkehr">✔</span></label>
 <label><input type="checkbox" value="weg" checked>🧭 Wegbeschreibungen: links, rechts, geradeaus…<span class="chk no" data-t="weg">✔</span></label>
 </div>
-<div class="row"><button class="btn" id="bPractice">✏️ Practicar</button><button class="btn o" id="bChal">⏱️ Desafío&nbsp;60&nbsp;s</button></div>
+<div class="row modes"><button class="btn" id="bPractice">✏️ Practicar</button><button class="btn o" id="bChal">⏱️ Desafío&nbsp;60&nbsp;s</button><button class="btn p" id="bUntimed">🧩 Desafío sin&nbsp;tiempo</button></div>
 <button class="btn p" id="bOral">🎤 Oral: hablar como en el examen</button>
-<p style="text-align:center;font-size:1.05rem">✅ Desafío con <b>13 o más y sin errores</b> = marca verde ✔ por tema.<br>🏆 Récord: <b id="best">0</b><br><span class="hint">En el desafío solo hay opción múltiple rápida (sin mapa ni fichas). Solo práctica: no hay notas.</span></p>
+<p style="text-align:center;font-size:1.05rem">✅ Desafío&nbsp;60&nbsp;s con <b>13 o más y sin errores</b> = marca verde ✔ por tema.<br>🏆 Récord: <b id="best">0</b><br><span class="hint">En los desafíos solo hay opción múltiple rápida (sin mapa ni fichas). Solo práctica: no hay notas.</span></p>
+<p class="unote" id="untimedNote">🧩 <b>Desafío sin tiempo:</b> 10 preguntas de los 4 temas, sin reloj. Ves tus aciertos y errores, pero no cambia el récord ni la marca verde.<br><span id="bestU">🧩 Aún no tienes mejor marca en el Desafío sin tiempo.</span></p>
 </div>
 
 <div id="study" class="card hid">
@@ -47,7 +48,8 @@
 </div>
 
 <div id="play" class="card hid">
-<div class="stats"><span>✅ <span id="sc">0</span></span><span>🔥 Racha: <span id="st">0</span></span><span id="cnt"></span></div>
+<p class="modeU hid" id="modeU">🧩 Desafío sin tiempo</p>
+<div class="stats"><span>✅ <span id="scLab"></span><span id="sc">0</span></span><span id="erBox" class="hid">❌ Errores: <span id="er">0</span></span><span>🔥 Racha: <span id="st">0</span></span><span id="cnt"></span></div>
 <div id="tm" class="timer hid"></div>
 <p style="margin:6px 0"><span class="tag" id="tg"></span></p>
 <div class="q" id="qt"></div>
@@ -94,10 +96,11 @@
 </div>
 </div>
 
-<div id="sum" class="card hid"><h2 id="sumT"></h2><p id="sumP" style="font-size:1.15rem"></p><div id="sumL"></div>
+<div id="sum" class="card hid"><div id="sumLast" class="lastfb hid" aria-live="polite"></div><h2 id="sumT"></h2><p id="sumP" style="font-size:1.15rem"></p><div id="sumL"></div>
+<button class="btn p hid" id="again">🔁 Otra vez sin tiempo</button>
 <button class="btn o hid" id="rep">🔁 Repasar errores</button>
 <button class="btn" data-home>🏠 Inicio</button></div>
-<p class="hint">v1.0.4 · Solo práctica · <a class="back" href="https://korckyjals-grok-bot.github.io/aleman/" data-app="https://korckyjals-grok-bot.github.io/aleman/" title="Volver a todas las apps de alemán" aria-label="Volver a todas las apps de alemán">⬅️ Alemán</a></p>
+<p class="hint">v1.1.0 · Solo práctica · <a class="back" href="https://korckyjals-grok-bot.github.io/aleman/" data-app="https://korckyjals-grok-bot.github.io/aleman/" title="Volver a todas las apps de alemán" aria-label="Volver a todas las apps de alemán">⬅️ Alemán</a></p>
 </div>
 
 <div id="nmBox" style="display:none;position:fixed;inset:0;background:rgba(31,42,68,.55);z-index:99;align-items:center;justify-content:center;padding:16px">
@@ -112,21 +115,23 @@
 (function(){
 const K="sociales_nombre";
 function clean(s){return (s||"").replace(/[<>"]/g,"").trim().slice(0,20)}
-try{const q=clean(new URLSearchParams(location.search).get("nombre"));if(q)localStorage.setItem(K,q)}catch(e){}
+try{const u=new URL(location.href),q=clean(u.searchParams.get("nombre"));if(q)localStorage.setItem(K,q);
+if(u.searchParams.has("nombre")){u.searchParams.delete("nombre");history.replaceState(history.state,"",u.pathname+(u.searchParams.toString()?"?"+u.searchParams.toString():"")+u.hash)}}catch(e){}
 window.NM=function(){try{return clean(localStorage.getItem(K))||"amiguito"}catch(e){return"amiguito"}};
 function apply(){document.querySelectorAll(".nm").forEach(e=>e.textContent=NM());
-const n=(function(){try{return clean(localStorage.getItem(K))}catch(e){return""}})();
-document.querySelectorAll("a[data-app]").forEach(a=>{a.href=a.dataset.app+(n?"?nombre="+encodeURIComponent(n):"")})}
+document.querySelectorAll("a[data-app]").forEach(a=>{a.href=a.dataset.app})}
 window.cambiarNombre=function(){const b=document.getElementById("nmBox"),i=document.getElementById("nmIn");i.value=NM()=="amiguito"?"":NM();b.style.display="flex";i.focus()};
 document.getElementById("nmForm").onsubmit=function(ev){ev.preventDefault();const v=clean(document.getElementById("nmIn").value);if(!v){document.getElementById("nmIn").focus();return}
 try{localStorage.setItem(K,v)}catch(e){}document.getElementById("nmBox").style.display="none";apply()};
 apply();
+/* v1.1.0: primera visita sin apodo guardado → se pregunta una vez por sesión (no con ?test=1) */
+try{if(NM()=="amiguito"&&!sessionStorage.getItem("stadt_pregunto")&&!/[?&]test=1(&|$)/.test(location.search)){sessionStorage.setItem("stadt_pregunto","1");cambiarNombre()}}catch(e){}
 })();
 </script>
-<script src="assets/js/data.js?v=1.0.4"></script>
-<script src="assets/js/map.js?v=1.0.4"></script>
-<script src="assets/js/bank.js?v=1.0.4"></script>
-<script src="assets/js/speech.js?v=1.0.4"></script>
-<script src="assets/js/engine.js?v=1.0.4"></script>
-<script src="assets/js/app.js?v=1.0.4"></script>
+<script src="assets/js/data.js?v=1.1.0"></script>
+<script src="assets/js/map.js?v=1.1.0"></script>
+<script src="assets/js/bank.js?v=1.1.0"></script>
+<script src="assets/js/speech.js?v=1.1.0"></script>
+<script src="assets/js/engine.js?v=1.1.0"></script>
+<script src="assets/js/app.js?v=1.1.0"></script>
 </body></html>

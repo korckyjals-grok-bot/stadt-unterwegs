@@ -1,4 +1,4 @@
-/* In der Stadt unterwegs — interfaz. v1.0.4 */
+/* In der Stadt unterwegs — interfaz. v1.1.0 */
 (function () {
   'use strict';
   var D = window.STADT_DATA, M = window.STADT_MAP, B = window.STADT_BANK, E = window.STADT_ENGINE;
@@ -116,7 +116,7 @@
   });
   function stopSpeak() { try { SP && SP.cancel(); } catch (e) {} }
   function drawCk() { var c = E.getChecks(ST); document.querySelectorAll('.chk').forEach(function (e) { e.classList.toggle('no', c.indexOf(e.dataset.t) < 0); }); }
-  function home() { stopTimer(); stopSpeak(); chal = false; drawCk(); $('best').textContent = ST.getItem(E.BK) || 0; document.querySelectorAll('.nm').forEach(function (e) { e.textContent = window.NM(); }); show('home'); }
+  function home() { stopTimer(); stopSpeak(); chal = false; untimed = false; drawCk(); $('best').textContent = ST.getItem(E.BK) || 0; drawBestU(); document.querySelectorAll('.nm').forEach(function (e) { e.textContent = window.NM(); }); show('home'); }
   document.querySelectorAll('[data-home]').forEach(function (b) { b.onclick = home; });
 
   /* ---------------- MAPA ---------------- */
@@ -203,13 +203,20 @@
 
   /* ---------------- PRACTICAR / DESAFÍO ---------------- */
   var cur = null, score = 0, streak = 0, done = 0, missed = [], answered = false, chal = false, timer = null, left = 0, chalT = [], repeatQ = [], picker = null, curTopics = [];
+  var untimed = false, uQueue = [], uGoal = 0, uIdx = 0, errors = 0, lastFb = null, finished = true;
   function sel() { var s = [].slice.call(document.querySelectorAll('#topics input:checked')).map(function (i) { return i.value; }); return s.length ? s : E.TOPICS.slice(); }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-  function begin(topics, isChal) {
-    curTopics = topics; score = 0; streak = 0; done = 0; missed = []; chal = isChal;
-    picker = E.makePicker(E.pool(B.items, topics, isChal));
-    $('sc').textContent = 0; $('st').textContent = 0; show('play'); stopTimer();
-    $('bHelp').classList.toggle('hid', isChal);
+  function drawBestU() { var b = E.getUntimedBest(ST); $('bestU').innerHTML = b ? '🧩 Mejor sin tiempo: <b>' + b + '</b> de ' + E.UNTIMED_N : '🧩 Aún no tienes mejor marca en el Desafío sin tiempo.'; }
+  function progress() { $('cnt').textContent = untimed ? '📋 Pregunta ' + Math.max(1, Math.min(uIdx, uGoal)) + ' / ' + uGoal : 'Preguntas: ' + done; }
+  function begin(topics, isChal, isUntimed, forcedPool) {
+    curTopics = topics; score = 0; streak = 0; done = 0; errors = 0; missed = []; finished = false; lastFb = null;
+    untimed = !!isUntimed; chal = !!isChal && !untimed;
+    if (untimed) { uQueue = E.buildUntimedQueue(forcedPool || E.pool(B.items, E.TOPICS, true), E.UNTIMED_N); uGoal = uQueue.length; uIdx = 0; picker = null; }
+    else { uQueue = []; uGoal = 0; uIdx = 0; picker = E.makePicker(E.pool(B.items, topics, chal)); }
+    $('sc').textContent = 0; $('st').textContent = 0; $('er').textContent = 0; show('play'); stopTimer();
+    $('erBox').classList.toggle('hid', !untimed); $('scLab').textContent = untimed ? 'Aciertos: ' : '';
+    $('modeU').classList.toggle('hid', !untimed);
+    $('bHelp').classList.toggle('hid', chal || untimed);
     if (chal) {
       left = 60; $('tm').classList.remove('hid'); $('tm').textContent = '⏱️ 60';
       timer = setInterval(function () { left--; $('tm').textContent = '⏱️ ' + left; if (left <= 0) finish(); }, 1000);
@@ -218,16 +225,17 @@
   }
   function next() {
     stopSpeak();
-    cur = repeatQ.length ? repeatQ.shift() : picker();
+    if (untimed) { if (uIdx >= uGoal) { finish(); return; } cur = uQueue[uIdx++]; }
+    else cur = repeatQ.length ? repeatQ.shift() : picker();
     answered = false;
     $('tg').textContent = TN[cur.topic];
     $('qt').textContent = cur.q;
     $('pic').textContent = cur.pic || ''; $('pic').classList.toggle('hid', !cur.pic);
     $('senTx').textContent = cur.de || ''; $('sen').classList.toggle('hid', !cur.de);
-    $('cnt').textContent = 'Preguntas: ' + done;
+    progress();
     $('opts').innerHTML = ''; $('msg').textContent = ''; $('exp').classList.add('hid'); $('nx').classList.add('hid'); $('pAct').classList.remove('stick');
     $('pHelp').classList.add('hid'); $('pHelp').textContent = '🆘 ' + (cur.help || '');
-    $('bHelp').textContent = '🆘 Ayuda';
+    $('bHelp').textContent = '🆘 Ayuda'; $('bHelp').classList.toggle('hid', chal || untimed);
     var mapBox = $('pMap');
     if (cur.map) {
       var r = cur.route ? ROUTE[cur.route] : null;
@@ -270,8 +278,9 @@
       [].forEach.call($('opts').children, function (x) { if (x.textContent === right) x.classList.add('ok'); });
     }
     if (ok) { score++; streak++; $('msg').textContent = rnd(GOOD) + (streak >= 3 ? ' ¡Racha de ' + streak + '! 🔥' : ''); }
-    else { if (el && el.classList && cur.kind === 'mc') el.classList.add('bad'); streak = 0; missed.push(cur); $('msg').textContent = '¡Casi! Mira la respuesta correcta 💡'; }
-    $('sc').textContent = score; $('st').textContent = streak; $('cnt').textContent = 'Preguntas: ' + done;
+    else { if (el && el.classList && cur.kind === 'mc') el.classList.add('bad'); streak = 0; errors++; missed.push(cur); $('msg').textContent = '¡Casi! Mira la respuesta correcta 💡'; }
+    $('sc').textContent = score; $('st').textContent = streak; $('er').textContent = errors; progress();
+    if (untimed && done >= uGoal) { lastFb = { ok: ok, q: cur, n: done }; finish(); return; }
     if (chal) { setTimeout(function () { if (chal && left > 0) next(); }, ok ? 600 : 1800); return; }
     $('exp').innerHTML = 'ℹ️ ' + cur.e; $('exp').classList.remove('hid'); $('nx').classList.remove('hid'); $('pAct').classList.add('stick');
     revealAbove($('exp'), $('pAct'));
@@ -280,20 +289,42 @@
   $('nx').onclick = function () { if (Date.now() - lock < 400) return; lock = Date.now(); next(); };
   $('bHelp').onclick = function () { var h = $('pHelp'); h.classList.toggle('hid'); $('bHelp').textContent = h.classList.contains('hid') ? '🆘 Ayuda' : '🙈 Ocultar ayuda'; revealAbove(h, $('pAct')); };
   $('senSay').onclick = function () { speak(cur && cur.de); };
+  function rightText(q) { return (q.sentence || E.rightOf(q)); }
   function finish() {
-    stopTimer(); stopSpeak(); var wasChal = chal; chal = false; var t = '¡Buen trabajo, ' + window.NM() + '! 🌟';
+    if (finished) return; finished = true;
+    stopTimer(); stopSpeak(); var wasChal = chal; chal = false; var wasU = untimed; untimed = false; var t = '¡Buen trabajo, ' + window.NM() + '! 🌟';
+    $('again').classList.toggle('hid', !wasU); $('sumLast').classList.add('hid'); $('sumT').className = '';
+    if (wasU) return finishUntimed();
     if (wasChal) {
       var res = E.applyChallenge(ST, chalT, score, done);
       if (res.record) t = '🏆 ¡Nuevo récord: ' + score + '!';
       if (res.granted) { drawCk(); t = '✅ ¡Tema superado! ' + score + ' sin errores. ¡Bravo, ' + window.NM() + '!'; }
     }
-    $('sumT').textContent = t; $('sumP').textContent = 'Respondiste bien ' + score + ' de ' + done + ' preguntas.';
-    $('sumL').innerHTML = missed.length ? '<h3>Para repasar:</h3><ul>' + missed.map(function (q) { return '<li><b>' + q.q + '</b> ' + (q.de || '') + '<br>✔️ ' + (q.sentence || E.rightOf(q)) + ' — ' + q.e + '</li>'; }).join('') + '</ul>' : '<p>¡No tuviste errores! 🎉</p>';
+    $('sumT').textContent = t; $('sumP').textContent = 'Respondiste bien ' + score + ' de ' + done + ' preguntas.' + (wasChal && !E.qualifies(score, done) ? ' Para la marca verde: 13 o más y sin errores.' : '');
+    $('sumL').innerHTML = missed.length ? '<h3>Para repasar:</h3><ul>' + missed.map(function (q) { return '<li><b>' + q.q + '</b> ' + (q.de || '') + '<br>✔️ ' + (q.sentence || E.rightOf(q)) + ' — ' + q.e + '</li>'; }).join('') + '</ul>' : (done ? '<p>¡No tuviste errores! 🎉</p>' : '');
+    $('rep').classList.toggle('hid', !missed.length); show('sum');
+  }
+  function finishUntimed() {
+    var completed = done >= uGoal && uGoal > 0, res = E.applyUntimed(ST, score, uGoal, completed);
+    $('sumT').className = 'neutral';
+    $('sumT').textContent = completed ? '🏁 ¡Terminaste, ' + window.NM() + '!' : '🏁 Saliste en la pregunta ' + Math.max(1, Math.min(uIdx, uGoal)) + ' de ' + uGoal + '.';
+    var p = (completed ? '' : 'Contestaste ' + done + ' de ' + uGoal + ' preguntas. ') + 'Aciertos: ' + score + ' · Errores: ' + errors + '.';
+    if (res.record) p += ' 🏆 ¡Nueva mejor marca sin tiempo!';
+    else if (!completed) p += ' La mejor marca sin tiempo solo cuenta si contestas las ' + uGoal + '.';
+    $('sumP').textContent = p + ' El Desafío sin tiempo no cambia el récord ni la marca verde.';
+    var L = $('sumLast');
+    if (completed && lastFb) {
+      L.className = 'lastfb ' + (lastFb.ok ? 'ok' : 'bad');
+      L.innerHTML = (lastFb.ok ? '✅ Pregunta ' + lastFb.n + ': ¡Bien!' : '❌ Pregunta ' + lastFb.n + ': ✔️ <span class="ans">' + rightText(lastFb.q) + '</span>') + '<br><span class="lx">ℹ️ ' + lastFb.q.e + '</span>';
+    } else L.className = 'lastfb hid';
+    $('sumL').innerHTML = missed.length ? '<h3>Para repasar:</h3><ul>' + missed.map(function (q) { return '<li><b>' + q.q + '</b> ' + (q.de || '') + '<br>✔️ ' + (q.sentence || E.rightOf(q)) + ' — ' + q.e + '</li>'; }).join('') + '</ul>' : (done ? '<p>¡No tuviste errores! 🎉</p>' : '');
     $('rep').classList.toggle('hid', !missed.length); show('sum');
   }
   $('bFinish').onclick = finish;
   $('bPractice').onclick = function () { repeatQ = []; begin(sel(), false); };
   $('bChal').onclick = function () { repeatQ = []; chalT = sel(); begin(chalT, true); };
+  $('bUntimed').onclick = function () { repeatQ = []; begin(E.TOPICS.slice(), false, true); };
+  $('again').onclick = function () { repeatQ = []; begin(E.TOPICS.slice(), false, true); };
   $('rep').onclick = function () { repeatQ = missed.slice(); begin(E.TOPICS.slice(), false); };
 
   /* ---------------- ORAL ---------------- */
@@ -375,12 +406,16 @@
   $('bOral').onclick = oralMenu;
 
   /* ---------------- INICIO ---------------- */
-  drawCk(); $('best').textContent = ST.getItem(E.BK) || 0;
-  if (new URLSearchParams(location.search).has('test')) {
-  window.__TEST__ = function () {
-    return { cur: cur, score: score, done: done, chal: chal, missed: missed, finish: finish, CK: E.CK, BK: E.BK, getCk: function () { return E.getChecks(ST); },
-      setScore: function (s, d) { score = s; done = d; $('sc').textContent = s; $('cnt').textContent = 'Preguntas: ' + d; },
-      forceChal: function (t) { chal = true; chalT = t || E.TOPICS.slice(); }, oral: function () { return oList[oI]; }, items: B.items,
+  drawCk(); $('best').textContent = ST.getItem(E.BK) || 0; drawBestU();
+  var TEST = false;
+  try { var tv = new URLSearchParams(location.search).getAll('test'); TEST = tv.length === 1 && tv[0] === '1'; } catch (e) { TEST = false; }
+  if (TEST) window.__TEST__ = function () {
+    return { cur: cur, score: score, done: done, errors: errors, chal: chal, untimed: untimed, finished: finished, left: left, uQueue: uQueue.slice(), uGoal: uGoal, uIdx: uIdx, missed: missed, finish: finish,
+      CK: E.CK, BK: E.BK, BK_UNTIMED: E.BK_UNTIMED, getCk: function () { return E.getChecks(ST); },
+      setScore: function (s, d) { score = s; done = d; $('sc').textContent = s; },
+      forceChal: function (t) { chal = true; untimed = false; finished = false; chalT = t || E.TOPICS.slice(); },
+      startUntimed: function (pool) { repeatQ = []; begin(E.TOPICS.slice(), false, true, pool); },
+      oral: function () { return oList[oI]; }, items: B.items,
       force: function (id) { var it = B.items.filter(function (x) { return x.id === id; })[0]; if (it) { repeatQ = [it]; next(); } return !!it; },
       oralItems: function () { return B.oral.slice(); },
       forceOral: function (id) {
@@ -394,5 +429,4 @@
         return true;
       } };
   };
-  }
 })();
